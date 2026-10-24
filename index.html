@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Visor Local de Pestañas y DOM</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 800px; margin: 30px auto; padding: 0 20px; color: #333; }
+    h1 { color: #0056b3; border-bottom: 2px solid #eee; padding-bottom: 10px; }
+    .panel-control { background: #f0f4f8; padding: 15px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+    button { background: #007bff; color: white; border: none; padding: 10px 15px; font-size: 14px; border-radius: 4px; cursor: pointer; margin-right: 10px; transition: background 0.2s; }
+    button:hover { background: #0056b3; }
+    button.btn-scan { background: #28a745; }
+    button.btn-scan:hover { background: #218838; }
+    .pestana-card { border: 1px solid #ddd; border-left: 5px solid #007bff; padding: 15px; margin-bottom: 12px; border-radius: 4px; background: #fff; }
+    .pestana-card.cerrada { border-left-color: #dc3545; background: #fff5f5; }
+    .titulo { font-weight: bold; font-size: 16px; margin-bottom: 5px; }
+    .estado { font-size: 12px; color: #666; margin-bottom: 8px; }
+    .dom-content { background: #222; color: #00ff00; font-family: monospace; padding: 10px; border-radius: 4px; font-size: 13px; max-height: 100px; overflow-y: auto; white-space: pre-wrap; }
+    .aviso { font-size: 12px; color: #666; margin-top: 15px; font-style: italic; }
+  </style>
+</head>
+<body>
+
+  <h1>Visor de Pestañas Hijas (Entorno Local)</h1>
+  
+  <div class="panel-control">
+    <p>Debido a la seguridad del navegador, un HTML local solo puede ver e interactuar con las pestañas que él mismo ha abierto.</p>
+    <button onclick="crearPestaña('Pestaña de Correo', '<h2>Bandeja de Entrada</h2><p>Usuario: admin@local.test</p><p>Mensajes: 3 nuevos</p>')">Abrir Pestaña 1</button>
+    <button onclick="crearPestaña('Pestaña de Banco', '<h2>Banca Online</h2><p>Cuenta: ES21-9999-XXXX</p><p>Saldo: 2,500 EUR</p>')">Abrir Pestaña 2</button>
+    <button class="btn-scan" onclick="escanearPestañas()">🔄 Actualizar y Leer DOMs</button>
+  </div>
+
+  <h2>Registro de Pestañas Detectadas</h2>
+  <div id="lista-pestanas">
+    <p style="color: #888;">No hay pestañas abiertas todavía. Haz clic en los botones de arriba para abrir nuevas pestañas en tu navegador.</p>
+  </div>
+
+  <script>
+    // Matriz global para almacenar las referencias de las pestañas abiertas
+    const registroPestañas = [];
+
+    function crearPestaña(tituloInicial, contenidoHTML) {
+      // Abrimos una nueva pestaña en blanco en el navegador
+      const nuevaVentana = window.open("", "_blank");
+      
+      if (nuevaVentana) {
+        // Escribimos contenido dinámico en el DOM de la nueva pestaña
+        nuevaVentana.document.write(`
+          <!DOCTYPE html>
+          <html>
+          <head><title>${tituloInicial}</title><meta charset="utf-8"></head>
+          <body style="font-family:sans-serif; padding:20px;">
+            ${contenidoHTML}
+            <p style="margin-top:30px; font-size:12px; color:#888;">Esta pestaña está siendo controlada por el visor local.</p>
+          </body>
+          </html>
+        `);
+        nuevaVentana.document.close();
+
+        // Guardamos la referencia del objeto de la ventana para poder auditarlo después
+        registroPestañas.push({
+          referencia: nuevaVentana,
+          tituloOriginal: tituloInicial
+        });
+
+        // Actualizamos la lista automáticamente
+        escanearPestañas();
+      } else {
+        alert("El navegador bloqueó la ventana emergente. Por favor, permite los pop-ups para este archivo local.");
+      }
+    }
+
+    function escanearPestañas() {
+      const contenedor = document.getElementById('lista-pestanas');
+      
+      if (registroPestañas.length === 0) {
+        return;
+      }
+
+      contenedor.innerHTML = '';
+
+      registroPestañas.forEach((item, index) => {
+        const tarjeta = document.createElement('div');
+        
+        // Comprobamos si el usuario cerró la pestaña manualmente
+        if (item.referencia.closed) {
+          tarjeta.className = 'pestana-card cerrada';
+          tarjeta.innerHTML = `
+            <div class="titulo">${item.tituloOriginal} (Cerrada)</div>
+            <div class="estado">Estado: Desconectada</div>
+            <div class="dom-content" style="color:#ff6b6b;">[No accesible: La pestaña ha sido cerrada por el usuario]</div>
+          `;
+        } else {
+          tarjeta.className = 'pestana-card';
+          
+          // Accedemos en tiempo real a las propiedades del DOM de la pestaña hija
+          const tituloActual = item.referencia.document.title;
+          const urlActual = item.referencia.location.href;
+          const textoDOM = item.referencia.document.body.innerText;
+
+          tarjeta.innerHTML = `
+            <div class="titulo">Pestaña activa: "${tituloActual}"</div>
+            <div class="estado"><b>ID Interno:</b> Pestaña_${index + 1} | <b>Origen:</b> ${urlActual}</div>
+            <div class="dom-content"><b>Lectura del DOM en vivo:</b>\n${textoDOM}</div>
+          `;
+        }
+        
+        contenedor.appendChild(tarjeta);
+      });
+    }
+  </script>
+
+</body>
+</html>
